@@ -2685,7 +2685,21 @@ function serializeRoomPeers(roomId: string) {
 }
 
 function attachStudyRoomWebSocket(server: http.Server) {
-  const wss = new WebSocketServer({ server, path: '/ws/study-room' });
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (req, socket, head) => {
+    try {
+      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      if (url.pathname !== '/ws/study-room') {
+        return; // Let Vite HMR or other upgrade handlers handle non-room paths
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, req);
+      });
+    } catch {
+      socket.destroy();
+    }
+  });
 
   wss.on('connection', (ws: WebSocket) => {
     let activePeer: LiveRoomPeer | null = null;
@@ -2965,9 +2979,19 @@ function attachStudyRoomWebSocket(server: http.Server) {
 
 // ----------------- Vite Server Mounting -----------------
 async function startServer() {
+  const server = http.createServer(app);
+  attachStudyRoomWebSocket(server);
+
   if (process.env.NODE_ENV !== 'production') {
+    if (!process.env.DISABLE_HMR) {
+      process.env.DISABLE_HMR = 'true';
+    }
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -2978,9 +3002,6 @@ async function startServer() {
       res.sendFile(path.join(__dirname, 'dist', 'index.html'));
     });
   }
-
-  const server = http.createServer(app);
-  attachStudyRoomWebSocket(server);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`نَهج Server running on port ${PORT}`);
