@@ -1,4 +1,6 @@
 import express from 'express';
+import http from 'http';
+import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -37,13 +39,6 @@ import {
   getConfiguredAIProviders,
 } from './src/utils/aiProviders.js';
 import { buildTranslationFallback, getLanguageMeta } from './src/utils/translatorFallback.js';
-import {
-  buildWhiteboardSystemInstruction,
-  buildWhiteboardUserPrompt,
-  generateWhiteboardFallback,
-  normalizeWhiteboardLessonScript,
-  sanitizeArabicForSpeech,
-} from './src/utils/whiteboardGenerator.js';
 
 
 dotenv.config();
@@ -181,8 +176,6 @@ function classifyGeminiError(err: any): { retryable: boolean; userWarning: strin
 // Keep globals as harmless no-ops so no stale timeout/400 blackouts poison other endpoints
 let geminiTextCooldownUntil = 0;
 let lastGeminiTextWarning: string | undefined;
-let geminiTtsCooldownUntil = 0;
-let lastGeminiTtsWarning: string | undefined;
 
 function shouldFastBreakGeminiLoop(err: any): boolean {
   const msg = String(err?.message || err || '');
@@ -196,11 +189,6 @@ function shouldFastBreakGeminiLoop(err: any): boolean {
 }
 
 function recordGeminiTextFailure(err: any): string {
-  const isAbort = err?.name === 'TimeoutError' || err?.name === 'AbortError';
-  return classifyGeminiError(isAbort ? new Error('TIMEOUT') : err).userWarning;
-}
-
-function recordGeminiTtsFailure(err: any): string {
   const isAbort = err?.name === 'TimeoutError' || err?.name === 'AbortError';
   return classifyGeminiError(isAbort ? new Error('TIMEOUT') : err).userWarning;
 }
@@ -251,11 +239,29 @@ export interface ServerStudentAccount {
   snapshot?: any;
 }
 
+export interface RoomChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface RoomTimerState {
+  durationMinutes: number;
+  isRunning: boolean;
+  startedAtMs: number | null;
+  pausedRemainingMs: number;
+}
+
 export interface ServerChallengeRoom {
   id: string;
   title: string;
   sessionDurationMinutes: number;
   sessionStartedAt: string | null;
+  invitedFriends?: string[];
+  messages?: RoomChatMessage[];
+  timerState?: RoomTimerState;
   participants: Record<
     string,
     {
@@ -345,7 +351,9 @@ let appData: AppData = loadData();
 
 function saveData() {
   try {
-    fs.writeFileSync(STORAGE_FILE, JSON.stringify(appData, null, 2), 'utf-8');
+    const tmpFile = `${STORAGE_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(appData, null, 2), 'utf-8');
+    fs.renameSync(tmpFile, STORAGE_FILE);
   } catch (err) {
     console.error('Failed to save data:', err);
   }
@@ -1983,362 +1991,6 @@ app.post('/api/gemini/translate', async (req, res) => {
   }
 });
 
-// ----------------- Interactive Whiteboard Video Explainer API -----------------
-const whiteboardTtsCache = new Map<
-  string,
-  { audioBase64: string; mimeType: string; voiceName: string; needsMalePitchTune?: boolean }
->();
-
-const MALE_TEACHER_VOICE_MAP: Record<string, { voiceName: string; style: string }> = {
-  calm_teacher: {
-    voiceName: 'Charon',
-    style:
-      'Deep, calm, warm, authoritative Egyptian male high school teacher explaining a textbook lesson in eloquent clear Arabic with steady natural pacing and clear pauses at punctuation.',
-  },
-  energetic_teacher: {
-    voiceName: 'Fenrir',
-    style:
-      'Clear, confident, engaging male Egyptian lecturer explaining high school science concepts enthusiastically in crisp fluent Arabic without rushing or stumbling.',
-  },
-  academic_lecturer: {
-    voiceName: 'Puck',
-    style:
-      'Articulate, friendly, clear-spoken male teacher guiding high school students step by step in accurate Modern Standard Arabic with natural intonation.',
-  },
-};
-
-async function synthesizeArabicSpeechFallbackMp3(spokenText: string): Promise<string | null> {
-  const sentences = spokenText.split(/(?<=[.!؟،؛])\s+/).filter(Boolean);
-  const chunks: string[] = [];
-  let buf = '';
-  for (const s of sentences) {
-    if ((buf + ' ' + s).length <= 165) {
-      buf = buf ? `${buf} ${s}` : s;
-    } else {
-      if (buf) chunks.push(buf);
-      if (s.length <= 165) {
-        buf = s;
-      } else {
-        // Hard word split if a single clause > 165 chars
-        const words = s.split(/\s+/);
-        let wBuf = '';
-        for (const w of words) {
-          if ((wBuf + ' ' + w).length <= 160) {
-            wBuf = wBuf ? `${wBuf} ${w}` : w;
-          } else {
-            if (wBuf) chunks.push(wBuf);
-            wBuf = w;
-          }
-        }
-        buf = wBuf;
-      }
-    }
-  }
-  if (buf) chunks.push(buf);
-  if (chunks.length === 0) return null;
-
-  const audioBuffers: Buffer[] = [];
-  for (const chunk of chunks.slice(0, 8)) {
-    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=${encodeURIComponent(
-      chunk
-    )}`;
-    const ttsRes = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      },
-      signal: AbortSignal.timeout(7000),
-    });
-    if (!ttsRes.ok) return null;
-    const arrBuf = await ttsRes.arrayBuffer();
-    if (!arrBuf.byteLength) return null;
-    audioBuffers.push(Buffer.from(arrBuf));
-  }
-  if (audioBuffers.length === 0) return null;
-  return Buffer.concat(audioBuffers).toString('base64');
-}
-
-app.post('/api/gemini/whiteboard-tts', async (req, res) => {
-  try {
-    const rawText = String(req.body?.text || '').trim();
-    const voiceStyleKey = String(req.body?.voiceStyle || 'calm_teacher');
-    const selectedVoice =
-      MALE_TEACHER_VOICE_MAP[voiceStyleKey] || MALE_TEACHER_VOICE_MAP.calm_teacher;
-
-    const cleanedText = sanitizeArabicForSpeech(rawText);
-    if (!cleanedText) {
-      return res.status(400).json({
-        success: false,
-        error: 'النص المطلوب نطقه فارغ.',
-      });
-    }
-
-    const spokenText = cleanedText.slice(0, 950);
-    const cacheKey = `${selectedVoice.voiceName}::${spokenText}`;
-    const cached = whiteboardTtsCache.get(cacheKey);
-    if (cached) {
-      return res.json({
-        success: true,
-        audioBase64: cached.audioBase64,
-        mimeType: cached.mimeType,
-        voiceName: cached.voiceName,
-        needsMalePitchTune: Boolean(cached.needsMalePitchTune),
-        cleanedText: spokenText,
-        cached: true,
-      });
-    }
-
-    const activeAi = getGeminiClient(req) || getGeminiClient(req, true) || ai;
-    let lastWarning: string | undefined;
-
-    if (activeAi) {
-      try {
-        const response = await runWithRetry(
-          async () =>
-            activeAi.models.generateContent({
-              model: 'gemini-3.8-flash-lite-tts',
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      text: spokenText,
-                      speechMetadata: {
-                        style: selectedVoice.style,
-                      },
-                    },
-                  ],
-                },
-              ],
-              config: {
-                abortSignal: AbortSignal.timeout(16000),
-                responseModalities: ['AUDIO'],
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: selectedVoice.voiceName },
-                  },
-                },
-              },
-            }),
-          1,
-          16500
-        );
-
-        const inlinePart = response.candidates?.[0]?.content?.parts?.find(
-          (p: any) => p?.inlineData?.data
-        )?.inlineData;
-
-        if (inlinePart?.data) {
-          const mimeType = inlinePart.mimeType || 'audio/wav';
-          if (whiteboardTtsCache.size >= 80) {
-            const oldestKey = whiteboardTtsCache.keys().next().value;
-            if (oldestKey) whiteboardTtsCache.delete(oldestKey);
-          }
-          whiteboardTtsCache.set(cacheKey, {
-            audioBase64: inlinePart.data,
-            mimeType,
-            voiceName: selectedVoice.voiceName,
-            needsMalePitchTune: false,
-          });
-
-          return res.json({
-            success: true,
-            audioBase64: inlinePart.data,
-            mimeType,
-            voiceName: selectedVoice.voiceName,
-            needsMalePitchTune: false,
-            cleanedText: spokenText,
-            cached: false,
-          });
-        }
-      } catch (ttsErr: any) {
-        lastWarning = recordGeminiTtsFailure(ttsErr);
-      }
-    }
-
-    // Tier 2: Real server-side Arabic MP3 synthesis (pitch-tuned cleanly to male register on client)
-    try {
-      const mp3Base64 = await synthesizeArabicSpeechFallbackMp3(spokenText);
-      if (mp3Base64) {
-        const voiceLabel = `أستاذ نَهج (${selectedVoice.voiceName})`;
-        if (whiteboardTtsCache.size >= 80) {
-          const oldestKey = whiteboardTtsCache.keys().next().value;
-          if (oldestKey) whiteboardTtsCache.delete(oldestKey);
-        }
-        whiteboardTtsCache.set(cacheKey, {
-          audioBase64: mp3Base64,
-          mimeType: 'audio/mpeg',
-          voiceName: voiceLabel,
-          needsMalePitchTune: true,
-        });
-
-        return res.json({
-          success: true,
-          audioBase64: mp3Base64,
-          mimeType: 'audio/mpeg',
-          voiceName: voiceLabel,
-          needsMalePitchTune: true,
-          cleanedText: spokenText,
-          cached: false,
-        });
-      }
-    } catch {
-      // fall through to browser speech
-    }
-
-    return res.json({
-      success: false,
-      fallbackToBrowserMale: true,
-      cleanedText: spokenText,
-      warning: lastWarning || 'تم استخدام الصوت الرجالي المحلي لقراءة الشرح بوضوح.',
-    });
-  } catch (err) {
-    console.error('Whiteboard TTS Error:', err);
-    return res.json({
-      success: false,
-      fallbackToBrowserMale: true,
-      cleanedText: sanitizeArabicForSpeech(String(req.body?.text || '')),
-      warning: 'تم تفعيل الصوت الرجالي البديل لشرح الدرس.',
-    });
-  }
-});
-
-app.post('/api/gemini/whiteboard-lesson', async (req, res) => {
-  try {
-    const { subject, chapter, lesson, chapterSummary } = req.body || {};
-    const cleanSubject = String(subject || '').trim();
-    const cleanChapter = String(chapter || '').trim() || 'المنهج الأساسي';
-    const cleanLesson = String(lesson || '').trim();
-
-    if (!cleanSubject || !cleanLesson) {
-      return res.status(400).json({
-        success: false,
-        error: 'يرجى اختيار المادة والدرس أولاً لتوليد شرح السبورة.',
-      });
-    }
-
-    const params = {
-      subject: cleanSubject,
-      chapter: cleanChapter,
-      lesson: cleanLesson,
-      chapterSummary:
-        chapterSummary && typeof chapterSummary === 'object'
-          ? {
-              title: String(chapterSummary.title || '').trim(),
-              keyPoints: Array.isArray(chapterSummary.keyPoints)
-                ? chapterSummary.keyPoints.map((p: any) => String(p || '').trim()).filter(Boolean)
-                : [],
-              examTips: Array.isArray(chapterSummary.examTips)
-                ? chapterSummary.examTips.map((p: any) => String(p || '').trim()).filter(Boolean)
-                : [],
-              formulaOrNugget: chapterSummary.formulaOrNugget
-                ? String(chapterSummary.formulaOrNugget).trim()
-                : undefined,
-            }
-          : undefined,
-    };
-    const systemInstruction = buildWhiteboardSystemInstruction();
-    const userPrompt = buildWhiteboardUserPrompt(params);
-    const activeAi = getGeminiClient(req) || getGeminiClient(req, true) || ai;
-
-    let script = null;
-    let apiWarning: string | undefined;
-
-    if (activeAi) {
-      for (const candidate of [
-        {
-          model: 'gemini-4-hydrogen',
-          label: 'أستاذ نَهج الخبير (Gemini 4 — تحليل وشرح الكتاب العميق)',
-          thinking: ThinkingLevel.HIGH,
-          timeout: 36000,
-        },
-        {
-          model: 'gemini-3.1-flash-lite',
-          label: 'سبورة أستاذ نَهج (Gemini Fast)',
-          thinking: ThinkingLevel.LOW,
-          timeout: 18000,
-        },
-      ]) {
-        try {
-          const rawJson = await runWithRetry(
-            async () => {
-              const response = await activeAi.models.generateContent({
-                model: candidate.model,
-                contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-                config: {
-                  abortSignal: AbortSignal.timeout(candidate.timeout),
-                  systemInstruction,
-                  thinkingConfig: { thinkingLevel: candidate.thinking },
-                  responseMimeType: 'application/json',
-                },
-              });
-              return response.text || '{}';
-            },
-            1,
-            candidate.timeout + 500
-          );
-
-          const parsed = extractJsonPayloadFromText(rawJson);
-          const normalized = normalizeWhiteboardLessonScript(parsed, params, {
-            source: 'gemini',
-            providerLabel: candidate.label,
-          });
-          if (normalized) {
-            script = normalized;
-            apiWarning = undefined;
-            break;
-          }
-        } catch (err: any) {
-          apiWarning = recordGeminiTextFailure(err);
-          console.warn(`Gemini Whiteboard (${candidate.model}) failover:`, err?.message || err);
-          if (shouldFastBreakGeminiLoop(err)) break;
-        }
-      }
-    }
-
-    if (!script) {
-      try {
-        const secondary = await callStrongSecondaryAI({
-          systemInstruction: `${systemInstruction}\nأعد كائن JSON صالحاً فقط.`,
-          messages: [{ role: 'user', content: userPrompt }],
-          jsonMode: true,
-          timeoutMs: 14000,
-        });
-        if (secondary) {
-          const parsed = extractJsonPayloadFromText(secondary.text);
-          const normalized = normalizeWhiteboardLessonScript(parsed, params, {
-            source: 'gemini',
-            providerLabel: secondary.providerLabel,
-          });
-          if (normalized) {
-            script = normalized;
-            apiWarning = undefined;
-          }
-        }
-      } catch {
-        // fallback below
-      }
-    }
-
-    if (!script) {
-      script = generateWhiteboardFallback(params, apiWarning);
-    }
-
-    return res.json({
-      success: true,
-      script,
-      source: script.source,
-      providerLabel: script.providerLabel,
-      warning: script.warning,
-    });
-  } catch (error) {
-    console.error('Whiteboard Lesson Error:', error);
-    return res.status(500).json({
-      success: false,
-      error: 'تعذر توليد سيناريو السبورة حالياً، يرجى المحاولة مرة أخرى.',
-    });
-  }
-});
-
 // ----------------- Shared Structured JSON Helper for New Pedagogical Modules -----------------
 async function callStructuredLearningAI<T>(
   req: any,
@@ -2938,6 +2590,379 @@ app.post('/api/gemini/irab', async (req, res) => {
   }
 });
 
+// ----------------- Real-Time Study Room WebSocket Server (Timer, Invites, Chat & WebRTC Voice) -----------------
+interface LiveRoomPeer {
+  ws: WebSocket;
+  peerId: string;
+  roomId: string;
+  name: string;
+  micOn: boolean;
+  speaking: boolean;
+}
+
+const liveStudyRooms = new Map<string, Map<string, LiveRoomPeer>>();
+
+function ensureServerRoom(roomId: string, title?: string, durationMinutes?: number): ServerChallengeRoom {
+  if (!appData.challengeRooms) {
+    appData.challengeRooms = {};
+  }
+  const existing = appData.challengeRooms[roomId];
+  if (existing) {
+    if (!Array.isArray(existing.invitedFriends)) existing.invitedFriends = [];
+    if (!Array.isArray(existing.messages)) existing.messages = [];
+    if (!existing.timerState) {
+      const dur = existing.sessionDurationMinutes || durationMinutes || 50;
+      const startedMs = existing.sessionStartedAt ? Date.parse(existing.sessionStartedAt) : NaN;
+      const hasValidStart = Number.isFinite(startedMs);
+      existing.timerState = {
+        durationMinutes: dur,
+        isRunning: hasValidStart,
+        startedAtMs: hasValidStart ? startedMs : null,
+        pausedRemainingMs: dur * 60 * 1000,
+      };
+    } else if (
+      existing.timerState.isRunning &&
+      existing.timerState.startedAtMs &&
+      existing.timerState.pausedRemainingMs - Math.max(0, Date.now() - existing.timerState.startedAtMs) <= 0
+    ) {
+      existing.timerState.isRunning = false;
+      existing.timerState.startedAtMs = null;
+      existing.timerState.pausedRemainingMs = existing.timerState.durationMinutes * 60 * 1000;
+      existing.sessionStartedAt = null;
+    }
+    return existing;
+  }
+
+  const cleanDur =
+    typeof durationMinutes === 'number' && Number.isFinite(durationMinutes)
+      ? Math.min(240, Math.max(5, Math.round(durationMinutes)))
+      : 50;
+  const created: ServerChallengeRoom = {
+    id: roomId,
+    title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : 'غرفة مذاكرة',
+    sessionDurationMinutes: cleanDur,
+    sessionStartedAt: null,
+    invitedFriends: [],
+    messages: [],
+    timerState: {
+      durationMinutes: cleanDur,
+      isRunning: false,
+      startedAtMs: null,
+      pausedRemainingMs: cleanDur * 60 * 1000,
+    },
+    participants: {},
+    updatedAt: new Date().toISOString(),
+  };
+  appData.challengeRooms[roomId] = created;
+  saveData();
+  return created;
+}
+
+function sendWsJson(ws: WebSocket, payload: unknown) {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+function broadcastToRoom(roomId: string, payload: unknown, excludePeerId?: string) {
+  const peers = liveStudyRooms.get(roomId);
+  if (!peers) return;
+  for (const [id, peer] of peers.entries()) {
+    if (excludePeerId && id === excludePeerId) continue;
+    sendWsJson(peer.ws, payload);
+  }
+}
+
+function serializeRoomPeers(roomId: string) {
+  const peers = liveStudyRooms.get(roomId);
+  if (!peers) return [];
+  return Array.from(peers.values()).map((p) => ({
+    peerId: p.peerId,
+    name: p.name,
+    micOn: p.micOn,
+    speaking: p.speaking,
+  }));
+}
+
+function attachStudyRoomWebSocket(server: http.Server) {
+  const wss = new WebSocketServer({ server, path: '/ws/study-room' });
+
+  wss.on('connection', (ws: WebSocket) => {
+    let activePeer: LiveRoomPeer | null = null;
+
+    const leaveCurrentRoom = () => {
+      if (!activePeer) return;
+      const { roomId, peerId } = activePeer;
+      const roomPeers = liveStudyRooms.get(roomId);
+      if (roomPeers) {
+        roomPeers.delete(peerId);
+        if (roomPeers.size === 0) {
+          liveStudyRooms.delete(roomId);
+        }
+      }
+      broadcastToRoom(roomId, { type: 'peer:left', peerId });
+      activePeer = null;
+    };
+
+    ws.on('message', (raw) => {
+      let msg: any;
+      try {
+        msg = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg.type !== 'string') return;
+
+      if (msg.type === 'room:ping') {
+        sendWsJson(ws, { type: 'room:pong', serverTimeMs: Date.now() });
+        return;
+      }
+
+      if (msg.type === 'room:join') {
+        const roomId = String(msg.roomId || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_-]/g, '')
+          .slice(0, 48);
+        const peerId = String(msg.peerId || '').trim().slice(0, 64);
+        const name = String(msg.name || 'طالب نَهج').trim().slice(0, 40) || 'طالب نَهج';
+        if (!roomId || !peerId) return;
+
+        if (activePeer && (activePeer.roomId !== roomId || activePeer.peerId !== peerId)) {
+          leaveCurrentRoom();
+        }
+
+        const room = ensureServerRoom(roomId, msg.title, Number(msg.durationMinutes) || 50);
+        const peer: LiveRoomPeer = {
+          ws,
+          peerId,
+          roomId,
+          name,
+          micOn: Boolean(msg.micOn),
+          speaking: false,
+        };
+        activePeer = peer;
+
+        let roomPeers = liveStudyRooms.get(roomId);
+        if (!roomPeers) {
+          roomPeers = new Map<string, LiveRoomPeer>();
+          liveStudyRooms.set(roomId, roomPeers);
+        }
+        roomPeers.set(peerId, peer);
+
+        // Save participant presence
+        room.participants[name] = {
+          name,
+          hours: room.participants[name]?.hours || 0,
+          lastSeenAt: new Date().toISOString(),
+        };
+        room.updatedAt = new Date().toISOString();
+
+        // Send full authoritative room state to joining peer
+        sendWsJson(ws, {
+          type: 'room:state',
+          roomId,
+          title: room.title,
+          serverTimeMs: Date.now(),
+          timer: room.timerState,
+          invitedFriends: room.invitedFriends || [],
+          messages: (room.messages || []).slice(-100),
+          peers: serializeRoomPeers(roomId),
+        });
+
+        // Notify existing peers in room
+        broadcastToRoom(
+          roomId,
+          {
+            type: 'peer:joined',
+            peer: {
+              peerId: peer.peerId,
+              name: peer.name,
+              micOn: peer.micOn,
+              speaking: peer.speaking,
+            },
+          },
+          peerId
+        );
+        return;
+      }
+
+      if (!activePeer) return;
+      const roomId = activePeer.roomId;
+      const room = ensureServerRoom(roomId);
+
+      if (msg.type === 'room:chat') {
+        const curTimer = room.timerState;
+        const isTimerActivelyRunning = Boolean(
+          curTimer?.isRunning &&
+            curTimer.startedAtMs &&
+            curTimer.pausedRemainingMs - Math.max(0, Date.now() - curTimer.startedAtMs) > 0
+        );
+        if (isTimerActivelyRunning) {
+          sendWsJson(ws, {
+            type: 'room:chat-locked',
+            error: 'الشات مغلق أثناء تشغيل المؤقت للتركيز.',
+          });
+          return;
+        }
+        const text = String(msg.text || '').trim().slice(0, 600);
+        if (!text) return;
+        const msgId = String(msg.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).slice(0, 80);
+        if (!Array.isArray(room.messages)) room.messages = [];
+        // Idempotent guard against duplicate message IDs
+        if (room.messages.some((m) => m.id === msgId)) return;
+
+        const chatMessage: RoomChatMessage = {
+          id: msgId,
+          senderId: activePeer.peerId,
+          senderName: activePeer.name,
+          text,
+          createdAt: new Date().toISOString(),
+        };
+        room.messages.push(chatMessage);
+        if (room.messages.length > 120) {
+          room.messages = room.messages.slice(-120);
+        }
+        room.updatedAt = new Date().toISOString();
+        saveData();
+        broadcastToRoom(roomId, { type: 'room:chat', message: chatMessage });
+        return;
+      }
+
+      if (msg.type === 'room:invite-add') {
+        const friendName = String(msg.friendName || '').trim().slice(0, 40);
+        if (!friendName) return;
+        if (!Array.isArray(room.invitedFriends)) room.invitedFriends = [];
+        const exists = room.invitedFriends.some(
+          (n) => n.toLowerCase() === friendName.toLowerCase()
+        );
+        if (!exists && room.invitedFriends.length < 30) {
+          room.invitedFriends.push(friendName);
+          room.updatedAt = new Date().toISOString();
+          saveData();
+        }
+        broadcastToRoom(roomId, { type: 'room:invites', invitedFriends: room.invitedFriends });
+        return;
+      }
+
+      if (msg.type === 'room:invite-remove') {
+        const friendName = String(msg.friendName || '').trim();
+        if (!friendName || !Array.isArray(room.invitedFriends)) return;
+        room.invitedFriends = room.invitedFriends.filter((n) => n !== friendName);
+        room.updatedAt = new Date().toISOString();
+        saveData();
+        broadcastToRoom(roomId, { type: 'room:invites', invitedFriends: room.invitedFriends });
+        return;
+      }
+
+      if (msg.type === 'room:timer') {
+        const action = String(msg.action || '');
+        const nowMs = Date.now();
+        const cur: RoomTimerState = room.timerState || {
+          durationMinutes: room.sessionDurationMinutes || 50,
+          isRunning: false,
+          startedAtMs: null,
+          pausedRemainingMs: (room.sessionDurationMinutes || 50) * 60 * 1000,
+        };
+
+        if (action === 'set-duration') {
+          const mins = Math.min(240, Math.max(5, Math.round(Number(msg.durationMinutes) || 50)));
+          cur.durationMinutes = mins;
+          cur.isRunning = false;
+          cur.startedAtMs = null;
+          cur.pausedRemainingMs = mins * 60 * 1000;
+          room.sessionDurationMinutes = mins;
+          room.sessionStartedAt = null;
+        } else if (action === 'start') {
+          const isExpiredRunning =
+            cur.isRunning &&
+            Boolean(cur.startedAtMs) &&
+            cur.pausedRemainingMs - Math.max(0, nowMs - (cur.startedAtMs || 0)) <= 0;
+          if (!cur.isRunning || isExpiredRunning) {
+            const remMs =
+              !isExpiredRunning && cur.pausedRemainingMs > 1000
+                ? cur.pausedRemainingMs
+                : cur.durationMinutes * 60 * 1000;
+            cur.pausedRemainingMs = remMs;
+            cur.startedAtMs = nowMs;
+            cur.isRunning = true;
+            room.sessionStartedAt = new Date(nowMs - (cur.durationMinutes * 60 * 1000 - remMs)).toISOString();
+          }
+        } else if (action === 'pause') {
+          if (cur.isRunning && cur.startedAtMs) {
+            const elapsed = Math.max(0, nowMs - cur.startedAtMs);
+            cur.pausedRemainingMs = Math.max(0, cur.pausedRemainingMs - elapsed);
+            cur.startedAtMs = null;
+            cur.isRunning = false;
+            room.sessionStartedAt = null;
+          }
+        } else if (action === 'reset') {
+          cur.isRunning = false;
+          cur.startedAtMs = null;
+          cur.pausedRemainingMs = cur.durationMinutes * 60 * 1000;
+          room.sessionStartedAt = null;
+        } else {
+          return;
+        }
+
+        room.timerState = cur;
+        room.updatedAt = new Date().toISOString();
+        saveData();
+        broadcastToRoom(roomId, {
+          type: 'room:timer',
+          timer: cur,
+          serverTimeMs: nowMs,
+        });
+        return;
+      }
+
+      if (msg.type === 'room:mic-status') {
+        activePeer.micOn = Boolean(msg.micOn);
+        if (!activePeer.micOn) activePeer.speaking = false;
+        broadcastToRoom(roomId, {
+          type: 'peer:updated',
+          peerId: activePeer.peerId,
+          micOn: activePeer.micOn,
+          speaking: activePeer.speaking,
+        });
+        return;
+      }
+
+      if (msg.type === 'room:speaking') {
+        activePeer.speaking = activePeer.micOn && Boolean(msg.speaking);
+        broadcastToRoom(
+          roomId,
+          {
+            type: 'peer:updated',
+            peerId: activePeer.peerId,
+            micOn: activePeer.micOn,
+            speaking: activePeer.speaking,
+          },
+          activePeer.peerId
+        );
+        return;
+      }
+
+      // WebRTC voice chat signaling relay
+      if (msg.type === 'rtc:offer' || msg.type === 'rtc:answer' || msg.type === 'rtc:ice') {
+        const toPeerId = String(msg.toPeerId || '').trim();
+        const target = liveStudyRooms.get(roomId)?.get(toPeerId);
+        if (!target) return;
+        sendWsJson(target.ws, {
+          type: msg.type,
+          fromPeerId: activePeer.peerId,
+          fromName: activePeer.name,
+          sdp: msg.sdp,
+          candidate: msg.candidate,
+        });
+      }
+    });
+
+    ws.on('close', leaveCurrentRoom);
+    ws.on('error', leaveCurrentRoom);
+  });
+}
+
 // ----------------- Vite Server Mounting -----------------
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
@@ -2954,7 +2979,10 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = http.createServer(app);
+  attachStudyRoomWebSocket(server);
+
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`نَهج Server running on port ${PORT}`);
   });
 }

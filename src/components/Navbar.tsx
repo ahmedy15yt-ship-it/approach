@@ -87,21 +87,21 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#F6F3EC]/92 dark:bg-[#09090C]/95 backdrop-blur-md border-b border-amber-200/70 dark:border-[#D4AF37]/28 font-['Cairo',sans-serif] transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-2 overflow-hidden">
         {/* Brand & Logo */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
           <div
             onClick={() => onTabChange('dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer group"
+            className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl btn-luxury-gold text-[#09090B] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform ring-1 ring-[#F6E2A6]/50">
-              <span className="font-['Amiri',serif] text-2xl font-black">نَهْج</span>
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl btn-luxury-gold text-[#09090B] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform ring-1 ring-[#F6E2A6]/50 shrink-0">
+              <span className="font-['Amiri',serif] text-xl sm:text-2xl font-black">نَهْج</span>
             </div>
-            <div>
-              <span className="font-extrabold text-base text-zinc-950 dark:text-[#E8CE88] block leading-tight">
+            <div className="hidden sm:block">
+              <span className="font-extrabold text-sm sm:text-base text-zinc-950 dark:text-[#E8CE88] block leading-tight">
                 نَهج
               </span>
-              <span className="text-[10px] text-zinc-600 dark:text-[#B5AA92] font-semibold block">
+              <span className="hidden sm:block text-[10px] text-zinc-600 dark:text-[#B5AA92] font-semibold">
                 تالتة ثانوي علمي علوم
               </span>
             </div>
@@ -109,20 +109,20 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* User Stats & Interactive Badges */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink">
           {/* Streak Counter (navigates to Streak History in Profile) */}
           <button
             type="button"
             onClick={() => onTabChange('profile')}
             title="عرض سجل وتقويم الاستمرارية في الملف الشخصي"
-            className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 dark:bg-[#16161B] border border-amber-300/70 dark:border-[#D4AF37]/35 rounded-full text-xs font-bold text-amber-900 dark:text-[#F3DFA2] shadow-2xs hover:border-[#D4AF37] transition-colors cursor-pointer"
+            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 bg-amber-50 dark:bg-[#16161B] border border-amber-300/70 dark:border-[#D4AF37]/35 rounded-full text-[11px] sm:text-xs font-bold text-amber-900 dark:text-[#F3DFA2] shadow-2xs hover:border-[#D4AF37] transition-colors cursor-pointer shrink-0"
           >
-            <Flame className="w-4 h-4 text-amber-600 dark:text-[#E8CE88] fill-amber-500/70 animate-pulse" />
-            <span className="tabular-nums">{profile.streakDays} يوم</span>
+            <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-[#E8CE88] fill-amber-500/70 animate-pulse" />
+            <span className="tabular-nums">{profile.streakDays} <span className="hidden sm:inline">يوم</span></span>
           </button>
 
           {/* XP Points */}
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50/80 dark:bg-[#121216] border border-amber-300/70 dark:border-[#D4AF37]/35 rounded-full text-xs font-bold text-[#9A7218] dark:text-[#E8CE88]">
+          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-amber-50/80 dark:bg-[#121216] border border-amber-300/70 dark:border-[#D4AF37]/35 rounded-full text-xs font-bold text-[#9A7218] dark:text-[#E8CE88] shrink-0">
             <Award className="w-4 h-4 text-[#B58722] dark:text-[#F3DFA2]" />
             <span className="tabular-nums">{profile.totalXp} XP</span>
           </div>
@@ -178,7 +178,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
           {notifNotice && (
-            <span className="text-[10px] font-bold text-amber-700 dark:text-[#F3DFA2]">
+            <span className="hidden md:inline text-[10px] font-bold text-amber-700 dark:text-[#F3DFA2]">
               التنبيهات غير مدعومة بهذا المتصفح
             </span>
           )}
@@ -230,7 +230,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             title="شات الدعم على تليجرام"
-            className="p-2 text-zinc-700 dark:text-[#E8CE88] hover:bg-amber-50 dark:hover:bg-[#19191F] rounded-xl transition-colors"
+            className="hidden sm:inline-flex p-2 text-zinc-700 dark:text-[#E8CE88] hover:bg-amber-50 dark:hover:bg-[#19191F] rounded-xl transition-colors"
           >
             <Send className="w-4 h-4" />
           </a>

@@ -692,7 +692,7 @@ export function toSimplifiedFraction(value: number, maxDen = 10000): string | nu
 
   if (bestErr > 1e-7 || bestDen === 1) return null;
   const g = gcdNum(bestNum, bestDen);
-  return `${sign * (bestNum / g)} / ${bestDen / g}`;
+  return `${sign * (bestNum / g)}/${bestDen / g}`;
 }
 
 export function toMixedFraction(value: number, maxDen = 10000): string | null {
@@ -709,7 +709,7 @@ export function toMixedFraction(value: number, maxDen = 10000): string | null {
   const whole = Math.floor(absNum / den);
   const rem = absNum % den;
   if (rem === 0) return `${sign}${whole}`;
-  return `${sign}${whole} ⌟ ${rem}/${den}`;
+  return `${sign}${whole} ${rem}/${den}`;
 }
 
 export function primeFactorizeString(value: number): string | null {

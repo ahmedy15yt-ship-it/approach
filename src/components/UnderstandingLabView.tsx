@@ -421,8 +421,8 @@ export const UnderstandingLabView: React.FC<UnderstandingLabViewProps> = ({
             // Glowing bulb on top wire
             const bulbX = padX + boxW * 0.5;
             const bulbY = padY;
-            const glowRadius = Math.min(54, 14 + ohmPower * 1.4);
-            const grad = ctx.createRadialGradient(bulbX, bulbY, 4, bulbX, bulbY, glowRadius);
+            const glowRadius = Math.max(1, Math.min(54, 14 + ohmPower * 1.4));
+            const grad = ctx.createRadialGradient(bulbX, bulbY, 1, bulbX, bulbY, glowRadius);
             grad.addColorStop(0, 'rgba(253, 224, 71, 0.95)');
             grad.addColorStop(0.5, 'rgba(212, 175, 55, 0.45)');
             grad.addColorStop(1, 'rgba(212, 175, 55, 0)');
@@ -546,7 +546,7 @@ export const UnderstandingLabView: React.FC<UnderstandingLabViewProps> = ({
             ctx.strokeStyle = '#38BDF8';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(cx, cy, vw / 2, vh / 2, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, cy, Math.max(1, vw / 2), Math.max(1, vh / 2), 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
 

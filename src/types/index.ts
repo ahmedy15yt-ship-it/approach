@@ -384,43 +384,6 @@ export interface KhatmaPlanState {
   completedSlotKeys: string[]; // format: "dayNumber:prayerKey"
 }
 
-export type WhiteboardDiagramType =
-  | 'physics_circuit'
-  | 'physics_wave'
-  | 'chem_reaction'
-  | 'chem_atom'
-  | 'bio_cell'
-  | 'bio_dna'
-  | 'geology_layers'
-  | 'concept_map';
-
-export interface WhiteboardScene {
-  id: string;
-  title: string;
-  durationSec: number;
-  diagramType: WhiteboardDiagramType;
-  diagramTitle: string;
-  diagramLabels: string[];
-  boardLines: string[];
-  formulaBox?: string;
-  narration: string;
-  textbookKeyPoints?: string[];
-}
-
-export interface WhiteboardLessonScript {
-  id: string;
-  subject: string;
-  chapter: string;
-  lesson: string;
-  introTitle: string;
-  lessonObjective?: string;
-  scenes: WhiteboardScene[];
-  source: 'gemini' | 'fallback';
-  providerLabel?: string;
-  warning?: string;
-  createdAt: string;
-}
-
 export interface MistakeItem {
   id: string;
   subjectId: string;

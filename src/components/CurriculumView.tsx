@@ -113,7 +113,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
   onAskTutor,
   onOpenSummarizer,
 }) => {
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(curriculum[0].id);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(curriculum[0]?.id || 'biology');
   const [activeTabMode, setActiveTabMode] = useState<'lessons' | 'summaries' | 'revision_notes'>('lessons');
   const [searchQuery, setSearchQuery] = useState('');
   const [newLessonTitle, setNewLessonTitle] = useState('');
@@ -121,8 +121,14 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
 
   // Revision Notes State (User Request: قسم مذكرات المراجعة النهائية)
   const [revisionNotes, setRevisionNotes] = useState<RevisionNote[]>(() => {
-    const saved = localStorage.getItem('nahj_revision_notes');
-    return saved ? JSON.parse(saved) : INITIAL_REVISION_NOTES;
+    try {
+      const saved = localStorage.getItem('nahj_revision_notes');
+      if (!saved) return INITIAL_REVISION_NOTES;
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : INITIAL_REVISION_NOTES;
+    } catch {
+      return INITIAL_REVISION_NOTES;
+    }
   });
 
   useEffect(() => {

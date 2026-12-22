@@ -57,7 +57,7 @@ const QUICK_TASK_TEMPLATES: Array<{
     xp: 35,
   },
   {
-    title: 'مراجعة ملخص PDF أو سماع شرح السبورة مع تدوين القوانين',
+    title: 'مراجعة ملخص PDF وحل أمثلة الدرس مع تدوين القوانين',
     category: 'المذاكرة والتحصيل',
     priority: 'medium',
     estimatedMinutes: 30,

@@ -45,7 +45,7 @@
       "isPreSeededPlaceholder": false,
       "createdAt": "2026-11-15T16:46:10.131Z",
       "lastLoginAt": "2026-11-24T17:31:49.685Z",
-      "lastSyncedAt": "2026-11-25T16:58:41.551Z",
+      "lastSyncedAt": "2026-12-22T12:48:22.077Z",
       "snapshot": {
         "username": "الجوكر المطور",
         "phone": "01094482324",
@@ -53,8 +53,8 @@
         "profile": {
           "name": "الجوكر المطور",
           "codeMasked": "010••••324",
-          "streakDays": 10,
-          "totalXp": 3699,
+          "streakDays": 36,
+          "totalXp": 3879,
           "rankTitle": "دكتور امتياز قريباً",
           "governorate": "قنا",
           "dailyWaterCups": 5,
@@ -88,12 +88,14 @@
                   {
                     "id": "bio-l1",
                     "title": "الدعامة في النبات (الفسيولوجية والتركيبية)",
-                    "isCompleted": false
+                    "isCompleted": true,
+                    "completedAt": "2026-11-25T17:01:31.158Z"
                   },
                   {
                     "id": "bio-l2",
                     "title": "الدعامة في الإنسان (الهيكل العظمي المحوري والطرفي)",
-                    "isCompleted": false
+                    "isCompleted": true,
+                    "completedAt": "2026-11-25T17:02:32.457Z"
                   },
                   {
                     "id": "bio-l3",
@@ -1150,35 +1152,35 @@
         ],
         "dailyTasks": [
           {
-            "id": "c3-study",
-            "title": "كتابة مذكرة أو ملخص قوانين/مقارنات في صفحة واحدة لأحد فصول المنهج",
+            "id": "c2-study",
+            "title": "حل 25 سؤال نظام حديث (اختيار من متعدد) مع تدوين أفكار الأسئلة الصعبة",
             "category": "study",
-            "xp": 50,
+            "xp": 55,
             "isDone": false,
             "targetCount": 1,
             "currentCount": 0
           },
           {
-            "id": "c3-prayer",
-            "title": "المحافظة على صلاة الجماعة أو الصلاة في أول الوقت مع أذكار المذاكرة",
+            "id": "c2-prayer",
+            "title": "أداء الصلوات الخمس في وقتها + قراءة ورد القرآن اليومي (صفحتين على الأقل)",
             "category": "prayer",
-            "xp": 40,
+            "xp": 45,
             "isDone": false,
             "targetCount": 5,
             "currentCount": 0
           },
           {
-            "id": "c3-water",
-            "title": "تجنب المشروبات الغازية واستبدالها بالماء أو كوب شاي أخضر/أعشاب",
+            "id": "c2-water",
+            "title": "شرب كوب ماء قبل كل جلسة مذاكرة لتقوية الذاكرة قصيرة المدى",
             "category": "water",
-            "xp": 35,
+            "xp": 30,
             "isDone": false,
             "targetCount": 8,
             "currentCount": 0
           },
           {
-            "id": "c3-backlog",
-            "title": "إغلاق مسألة متراكمة كاملة أو مراجعة باب قديم في الأحياء أو الجيولوجيا",
+            "id": "c2-backlog",
+            "title": "مراجعة وحل تطبيق عملي على أصعب درس مؤجل في الكيمياء أو الفيزياء",
             "category": "backlog",
             "xp": 60,
             "isDone": false,
@@ -1186,8 +1188,8 @@
             "currentCount": 0
           },
           {
-            "id": "c3-exercise",
-            "title": "تمارين إطالة العمود الفقري والكتفين لمنع آلام الجلوس على المكتب",
+            "id": "c2-exercise",
+            "title": "مشي سريع أو تمرين تنفس 4-7-8 لتفريغ التوتر بين جلسات المذاكرة",
             "category": "exercise",
             "xp": 35,
             "isDone": false,
@@ -1195,8 +1197,8 @@
             "currentCount": 0
           },
           {
-            "id": "c3-mindset",
-            "title": "تطبيق ساعة كاملة بدون سوشيال ميديا أو تشتيت الهاتف (Focus Mode)",
+            "id": "c2-mindset",
+            "title": "اختبار نفسك مع أستاذ نَهج في 3 أسئلة تفاعلية وتصحيح أي تركة خطأ",
             "category": "mindset",
             "xp": 30,
             "isDone": false,
@@ -1204,13 +1206,13 @@
             "currentCount": 0
           }
         ],
-        "taskCycleIndex": 20782,
+        "taskCycleIndex": 20809,
         "todayStudyLog": {
-          "date": "2026-11-25",
-          "hours": 0.42,
+          "date": "2026-12-22",
+          "hours": 0.83,
           "sessionsCount": 1,
           "dailyGoalHours": 6,
-          "updatedAt": "2026-11-25T16:54:46.113Z"
+          "updatedAt": "2026-12-22T12:44:50.272Z"
         },
         "friendChallenges": [
           {
@@ -1218,17 +1220,17 @@
             "title": "ماراثون 6 ساعات فيزياء وكيمياء ⚡",
             "friendName": "Ahmed",
             "targetHours": 6,
-            "myHours": 1.5,
+            "myHours": 2.33,
             "friendHours": 0,
             "status": "active",
             "rewardXp": 80,
             "rewardClaimed": false,
-            "shareCode": "NAHJ-CH:eyJ2IjoxLCJpZCI6ImNoLTE3OTQ3NjEzMTE5NTYiLCJ0aXRsZSI6ItmF2KfYsdin2KvZiNmGIDYg2LPYp9i52KfYqiDZgdmK2LLZitin2KEg2YjZg9mK2YXZitin2KEg4pqhIiwiY2hhbGxlbmdlck5hbWUiOiLYp9mE2KzZiNmD2LEiLCJ0YXJnZXRIb3VycyI6NiwiY2hhbGxlbmdlckhvdXJzIjoxLjUsInNlc3Npb25EdXJhdGlvbk1pbnV0ZXMiOjUwLCJzZXNzaW9uU3RhcnRlZEF0IjoiMjAyNi0xMS0yMVQxMzoxNjoyOS41OTZaIiwiY3JlYXRlZEF0IjoiMjAyNi0xMS0xNVQxNjo0ODozMS45NTZaIn0=",
+            "shareCode": "NAHJ-CH:eyJ2IjoxLCJpZCI6ImNoLTE3OTQ3NjEzMTE5NTYiLCJ0aXRsZSI6ItmF2KfYsdin2KvZiNmGIDYg2LPYp9i52KfYqiDZgdmK2LLZitin2KEg2YjZg9mK2YXZitin2KEg4pqhIiwiY2hhbGxlbmdlck5hbWUiOiLYp9mE2KzZiNmD2LEiLCJ0YXJnZXRIb3VycyI6NiwiY2hhbGxlbmdlckhvdXJzIjoyLjMzLCJzZXNzaW9uRHVyYXRpb25NaW51dGVzIjo1MCwic2Vzc2lvblN0YXJ0ZWRBdCI6bnVsbCwiY3JlYXRlZEF0IjoiMjAyNi0xMS0xNVQxNjo0ODozMS45NTZaIn0=",
             "sessionDurationMinutes": 50,
-            "sessionStartedAt": "2026-11-21T13:16:29.596Z",
-            "sessionCompletedCount": 1,
+            "sessionStartedAt": null,
+            "sessionCompletedCount": 2,
             "createdAt": "2026-11-15T16:48:31.956Z",
-            "updatedAt": "2026-11-25T16:54:46.115Z",
+            "updatedAt": "2026-12-22T12:44:50.273Z",
             "dailyHistory": [
               {
                 "date": "2026-11-21",
@@ -1238,6 +1240,11 @@
               {
                 "date": "2026-11-25",
                 "myHours": 1.5,
+                "friendHours": 0
+              },
+              {
+                "date": "2026-12-22",
+                "myHours": 2.33,
                 "friendHours": 0
               }
             ]
@@ -1284,13 +1291,40 @@
             "status": "completed",
             "studyHours": 0.42,
             "tasksCompleted": 0,
+            "xpEarned": 40,
+            "note": "تحديث تلقائي بعد إتمام دورة الـ 24 ساعة",
+            "updatedAt": "2026-11-25T17:02:32.458Z"
+          },
+          "2026-11-27": {
+            "date": "2026-11-27",
+            "status": "completed",
+            "studyHours": 0,
+            "tasksCompleted": 0,
             "xpEarned": 0,
             "note": "تحديث تلقائي بعد إتمام دورة الـ 24 ساعة",
-            "updatedAt": "2026-11-25T16:54:46.115Z"
+            "updatedAt": "2026-11-27T09:48:00.595Z"
+          },
+          "2026-12-01": {
+            "date": "2026-12-01",
+            "status": "completed",
+            "studyHours": 0,
+            "tasksCompleted": 0,
+            "xpEarned": 0,
+            "note": "تحديث تلقائي بعد إتمام دورة الـ 24 ساعة",
+            "updatedAt": "2026-12-01T02:44:33.477Z"
+          },
+          "2026-12-22": {
+            "date": "2026-12-22",
+            "status": "completed",
+            "studyHours": 0.83,
+            "tasksCompleted": 0,
+            "xpEarned": 25,
+            "note": "تحديث تلقائي بعد إتمام دورة الـ 24 ساعة",
+            "updatedAt": "2026-12-22T12:44:50.294Z"
           }
         },
-        "streakLastTickMs": 1795615455489,
-        "updatedAt": "2026-11-25T16:58:38.492Z"
+        "streakLastTickMs": 1797861855489,
+        "updatedAt": "2026-12-22T12:48:18.685Z"
       }
     }
   },
@@ -1302,6 +1336,116 @@
       "sessionStartedAt": null,
       "participants": {},
       "updatedAt": "2026-11-15T16:47:21.066Z"
+    },
+    "TEST-ROOM-VERIFY": {
+      "id": "TEST-ROOM-VERIFY",
+      "title": "غرفة مذاكرة",
+      "sessionDurationMinutes": 45,
+      "sessionStartedAt": "2026-12-22T12:49:37.094Z",
+      "invitedFriends": [
+        "كريم"
+      ],
+      "messages": [
+        {
+          "id": "msg-1",
+          "senderId": "peer-a",
+          "senderName": "أحمد",
+          "text": "السلام عليكم يلا نبدأ!",
+          "createdAt": "2026-12-22T12:49:37.099Z"
+        }
+      ],
+      "timerState": {
+        "durationMinutes": 45,
+        "isRunning": true,
+        "startedAtMs": 1797943777094,
+        "pausedRemainingMs": 2700000
+      },
+      "participants": {
+        "أحمد": {
+          "name": "أحمد",
+          "hours": 0,
+          "lastSeenAt": "2026-12-22T12:49:37.082Z"
+        },
+        "يوسف": {
+          "name": "يوسف",
+          "hours": 0,
+          "lastSeenAt": "2026-12-22T12:49:37.088Z"
+        }
+      },
+      "updatedAt": "2026-12-22T12:49:37.099Z"
+    },
+    "NAHJ-T5HW": {
+      "id": "NAHJ-T5HW",
+      "title": "غرفة NAHJ-T5HW",
+      "sessionDurationMinutes": 50,
+      "sessionStartedAt": null,
+      "invitedFriends": [],
+      "messages": [],
+      "timerState": {
+        "durationMinutes": 50,
+        "isRunning": false,
+        "startedAtMs": null,
+        "pausedRemainingMs": 3000000
+      },
+      "participants": {
+        "الجوكر المطور": {
+          "name": "الجوكر المطور",
+          "hours": 0,
+          "lastSeenAt": "2026-12-22T12:52:50.011Z"
+        }
+      },
+      "updatedAt": "2026-12-22T12:52:50.011Z"
+    },
+    "TEST-LOCK-MXYPF51F": {
+      "id": "TEST-LOCK-MXYPF51F",
+      "title": "غرفة مذاكرة",
+      "sessionDurationMinutes": 25,
+      "sessionStartedAt": null,
+      "invitedFriends": [],
+      "messages": [
+        {
+          "id": "before",
+          "senderId": "p1",
+          "senderName": "أحمد",
+          "text": "قبل البدء",
+          "createdAt": "2026-12-22T12:52:53.971Z"
+        },
+        {
+          "id": "after",
+          "senderId": "p1",
+          "senderName": "أحمد",
+          "text": "بعد الإيقاف",
+          "createdAt": "2026-12-22T12:52:53.981Z"
+        }
+      ],
+      "timerState": {
+        "durationMinutes": 25,
+        "isRunning": false,
+        "startedAtMs": null,
+        "pausedRemainingMs": 1499995
+      },
+      "participants": {
+        "أحمد": {
+          "name": "أحمد",
+          "hours": 0,
+          "lastSeenAt": "2026-12-22T12:52:53.966Z"
+        }
+      },
+      "updatedAt": "2026-12-22T12:52:53.981Z"
+    },
+    "HEALTH-CHECK": {
+      "id": "HEALTH-CHECK",
+      "title": "اختبار",
+      "sessionDurationMinutes": 50,
+      "sessionStartedAt": null,
+      "participants": {
+        "طالب": {
+          "name": "طالب",
+          "hours": 0,
+          "lastSeenAt": "2026-12-22T12:55:29.990Z"
+        }
+      },
+      "updatedAt": "2026-12-22T12:55:29.990Z"
     }
   },
   "quizChallenges": {},

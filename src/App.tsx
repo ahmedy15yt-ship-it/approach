@@ -5,12 +5,7 @@ import {
   Calendar,
   BookOpen,
   Layers,
-  Utensils,
-  Dumbbell,
-  Brain,
   Compass,
-  Trophy,
-  TrendingUp,
   Bot,
   Menu,
   X,
@@ -19,11 +14,8 @@ import {
   User,
   FileQuestion,
   BookOpenCheck,
-  Languages,
   Globe,
   Calculator,
-  BookMarked,
-  Presentation,
   CheckSquare,
   Atom,
   BookA,
@@ -40,7 +32,6 @@ import {
   BacklogItem,
   DailyTask,
   StudentProfile,
-  LeaderboardUser,
   DailyStudyHoursLog,
   FriendChallenge,
   StreakHistoryEntry,
@@ -54,7 +45,6 @@ import {
   calculatePrayerTimes,
 } from './data/prayer';
 import {
-  INITIAL_LEADERBOARD,
   getCurrentTaskCycleIndex,
   getTasksForCycle,
 } from './data/tasks';
@@ -64,22 +54,14 @@ import { DashboardView } from './components/DashboardView';
 import { ScheduleView } from './components/ScheduleView';
 import { CurriculumView } from './components/CurriculumView';
 import { BacklogView } from './components/BacklogView';
-import { NutritionView } from './components/NutritionView';
-import { ExercisesView } from './components/ExercisesView';
-import { MindsetView } from './components/MindsetView';
 import { QuranPrayerSection } from './components/QuranPrayerSection';
-import { TasksLeaderboardView } from './components/TasksLeaderboardView';
-import { AnalyticsView } from './components/AnalyticsView';
 import { AITutorView } from './components/AITutorView';
 import { FriendsChallengeView } from './components/FriendsChallengeView';
 import { ProfileView } from './components/ProfileView';
 import { QuestionGeneratorView } from './components/QuestionGeneratorView';
 import { LessonSummarizerView } from './components/LessonSummarizerView';
-import { VocabularyVaultView } from './components/VocabularyVaultView';
 import { TranslatorView } from './components/TranslatorView';
 import { CalculatorView } from './components/CalculatorView';
-import { QuranKhatmaView } from './components/QuranKhatmaView';
-import { WhiteboardExplainerView } from './components/WhiteboardExplainerView';
 import { DailyTasksView } from './components/DailyTasksView';
 import { UnderstandingLabView } from './components/UnderstandingLabView';
 import { SubjectTermsView } from './components/SubjectTermsView';
@@ -295,7 +277,15 @@ function AuthenticatedApp({
   };
 
   // Navigation state
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    try {
+      const roomParam = new URLSearchParams(window.location.search).get('room');
+      if (roomParam && roomParam.trim()) return 'challenges';
+    } catch {
+      // ignore
+    }
+    return 'dashboard';
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Curriculum State (Scoped to logged-in phone account)
@@ -1270,7 +1260,7 @@ function AuthenticatedApp({
     isCompleted: false,
   };
 
-  // Navigation Items
+  // Focused, clutter-free navigation items (duplicates & filler removed)
   const NAV_ITEMS = [
     { id: 'dashboard', label: 'الرئيسية', icon: LayoutDashboard },
     { id: 'schedule', label: 'الجدول', icon: Calendar },
@@ -1284,21 +1274,13 @@ function AuthenticatedApp({
     { id: 'irab-analyzer', label: 'الإعراب النحوي', icon: SpellCheck },
     { id: 'my-mistakes', label: 'غلطاتي', icon: AlertOctagon },
     { id: 'lesson-summarizer', label: 'ملخصات PDF', icon: BookOpenCheck },
-    { id: 'whiteboard', label: 'سبورة الشرح', icon: Presentation },
-    { id: 'english-vault', label: 'القاموس والجمل', icon: Languages },
     { id: 'translator', label: 'المترجم', icon: Globe },
     { id: 'calculator', label: 'الآلة الحاسبة', icon: Calculator },
     { id: 'question-builder', label: 'مُنشئ الأسئلة', icon: FileQuestion },
     { id: 'backlog', label: 'المتراكم', icon: Layers },
     { id: 'tutor', label: 'أستاذ نَهج', icon: Bot, highlight: true },
-    { id: 'khatma', label: 'خطة ختم القرآن', icon: BookMarked },
     { id: 'quran', label: 'القرآن والأذكار والصلاة', icon: Compass },
-    { id: 'nutrition', label: 'الأكل والصحة', icon: Utensils },
-    { id: 'exercises', label: 'التمارين', icon: Dumbbell },
-    { id: 'mindset', label: 'النفسية والتفكير', icon: Brain },
-    { id: 'tasks', label: 'المهام والأوائل', icon: Trophy },
     { id: 'challenges', label: 'تحدي الأصدقاء', icon: Swords },
-    { id: 'analytics', label: 'المتابعة والتقييم', icon: TrendingUp },
     { id: 'profile', label: 'الملف الشخصي', icon: User },
   ];
 
@@ -1401,7 +1383,7 @@ function AuthenticatedApp({
               onToggleSystemTask={handleToggleTask}
               onAwardBonusXp={handleAwardBonusXp}
               onStartFocusSession={(s) => setActiveFocusSession(s)}
-              onOpenLeaderboard={() => setActiveTab('tasks')}
+              onOpenLeaderboard={() => setActiveTab('challenges')}
             />
           )}
 
@@ -1426,13 +1408,6 @@ function AuthenticatedApp({
             />
           )}
 
-          {activeTab === 'english-vault' && (
-            <VocabularyVaultView
-              accountPhone={accountSession.normalizedPhone}
-              onAwardBonusXp={handleAwardBonusXp}
-            />
-          )}
-
           {activeTab === 'translator' && (
             <TranslatorView
               accountPhone={accountSession.normalizedPhone}
@@ -1441,13 +1416,6 @@ function AuthenticatedApp({
           )}
 
           {activeTab === 'calculator' && <CalculatorView />}
-
-          {activeTab === 'whiteboard' && (
-            <WhiteboardExplainerView
-              curriculum={curriculum}
-              onAwardBonusXp={handleAwardBonusXp}
-            />
-          )}
 
           {activeTab === 'understanding-lab' && (
             <UnderstandingLabView
@@ -1509,13 +1477,6 @@ function AuthenticatedApp({
             />
           )}
 
-          {activeTab === 'khatma' && (
-            <QuranKhatmaView
-              accountPhone={accountSession.normalizedPhone}
-              onAwardBonusXp={handleAwardBonusXp}
-            />
-          )}
-
           {activeTab === 'backlog' && (
             <BacklogView
               curriculum={curriculum}
@@ -1555,43 +1516,6 @@ function AuthenticatedApp({
           )}
 
 
-          {activeTab === 'nutrition' && (
-            <NutritionView
-              waterCups={profile.dailyWaterCups}
-              onUpdateWaterCups={(cups) => setProfile((p) => ({ ...p, dailyWaterCups: cups }))}
-              weightKg={profile.weightKg || 68}
-              heightCm={profile.heightCm || 172}
-              onUpdateMetrics={handleUpdateStudentMetrics}
-            />
-          )}
-
-          {activeTab === 'exercises' && (
-            <ExercisesView
-              initialWeight={profile.weightKg || 68}
-              initialHeight={profile.heightCm || 172}
-              onUpdateMetrics={handleUpdateStudentMetrics}
-            />
-          )}
-
-          {activeTab === 'mindset' && (
-            <MindsetView
-              dailyWin={profile.dailyWin}
-              onSaveDailyWin={(win) => setProfile((p) => ({ ...p, dailyWin: win }))}
-            />
-          )}
-
-          {activeTab === 'tasks' && (
-            <TasksLeaderboardView
-              tasks={dailyTasks}
-              onToggleTask={handleToggleTask}
-              leaderboard={INITIAL_LEADERBOARD}
-              studentXp={profile.totalXp}
-              streakDays={profile.streakDays}
-              nextStreakAtMs={streakLastTickMs + STREAK_INTERVAL_MS}
-              isCurrentUserVerified={isAccountVerified}
-            />
-          )}
-
           {activeTab === 'challenges' && (
             <FriendsChallengeView
               studentName={profile.name}
@@ -1615,15 +1539,6 @@ function AuthenticatedApp({
               onDeleteChallenge={handleDeleteChallenge}
               onStartOrUpdateSession={handleStartOrUpdateChallengeSession}
               onCompleteChallengeSession={handleCompleteChallengeSession}
-            />
-          )}
-
-          {activeTab === 'analytics' && (
-            <AnalyticsView
-              curriculum={curriculum}
-              weeklyHours={profile.weeklyHoursAllocation}
-              streakDays={profile.streakDays}
-              totalXp={profile.totalXp}
             />
           )}
 
